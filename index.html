@@ -4,6 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Generador de certificados Crea+</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Atkinson Hyperlegible (licencia OFL). Si no hay conexión, sube los .ttf desde la app. -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700&display=swap" />
     <link rel="stylesheet" href="styles.css" />
     <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
@@ -17,7 +21,7 @@
         <p class="eyebrow">Crea+ · herramienta local</p>
         <h1>Generador web de certificados</h1>
         <p>
-          Flujo simple: 1 Excel, 1 plantilla PNG limpia y textos variables en columnas directas.
+          Sube 1 Excel y 1 plantilla PNG limpia; agrega, mueve y estiliza los campos que necesites.
           Los archivos se procesan localmente en tu equipo: no se suben a ningún servidor ni se guardan en GitHub.
         </p>
       </div>
@@ -38,19 +42,26 @@
           </label>
           <label class="upload-box">
             <span>Subir plantilla PNG</span>
-            <small>Diseño limpio sin datos personales</small>
+            <small>Horizontal o vertical (A4), sin datos personales</small>
             <input id="templateInput" type="file" accept="image/png" />
           </label>
           <label class="upload-box optional">
             <span>Subir fuentes opcionales</span>
-            <small>Puedes subir una para títulos y otra para textos</small>
+            <small>Puedes subir Regular y Bold de la misma familia</small>
             <input id="fontInput" type="file" accept=".ttf,.otf,font/ttf,font/otf" multiple />
           </label>
           <label class="upload-box optional">
             <span>Cargar JSON opcional</span>
-            <small>Solo para recuperar posiciones y estilos anteriores</small>
+            <small>Recupera campos, posiciones y estilos (v3 o v4)</small>
             <input id="configInput" type="file" accept="application/json,.json" />
           </label>
+        </div>
+        <div class="preset-row">
+          <label>
+            <span>Configuración predefinida</span>
+            <select id="presetSelect"></select>
+          </label>
+          <button id="loadPresetBtn" class="secondary" type="button">Cargar configuración</button>
         </div>
         <div id="fileStatus" class="status-list" aria-live="polite"></div>
         <ol class="flow-list" aria-label="Flujo principal">
@@ -59,19 +70,23 @@
           <li>Subir fuentes opcionales</li>
           <li>Mapear columnas</li>
           <li>Ajustar campos</li>
-          <li>Generar vista previa</li>
+          <li>Validar lote</li>
           <li>Generar certificados</li>
           <li>Descargar ZIP</li>
         </ol>
       </section>
 
       <section class="panel" aria-labelledby="columnas-title">
-        <h2 id="columnas-title">2. Columnas del Excel</h2>
-        <p class="hint">La app espera columnas directas como nombre_completo, texto_certificado, texto_gracias, fecha, codigo_certificado y correo. Puedes cambiar cualquier asignación o elegir “No usar”.</p>
+        <h2 id="columnas-title">2. Columnas e identificación</h2>
         <label id="sheetPicker" class="sheet-picker" hidden>
           <span>Hoja del Excel</span>
           <select id="sheetSelect"></select>
         </label>
+        <h3 class="subsection-title">Nombre de los archivos PDF</h3>
+        <p class="hint">Estas columnas solo nombran los archivos; funcionan aunque el campo esté oculto en el certificado.</p>
+        <div id="identificationGrid" class="mapping-grid identification-grid"></div>
+        <h3 class="subsection-title">Columna de cada campo</h3>
+        <p class="hint">Cada campo del certificado puede tomar cualquier columna del Excel. Agrega o quita campos en el paso 3.</p>
         <div id="mappingGrid" class="mapping-grid"></div>
       </section>
 
@@ -79,7 +94,7 @@
         <div class="panel-title-row">
           <div>
             <h2 id="editor-title">3. Vista previa y ajustes</h2>
-            <p class="hint">Arrastra un campo sobre la vista previa o edita X, Y, tamaño, color, ancho, alineación, visibilidad, mayúsculas y fuente por campo.</p>
+            <p class="hint">Haz clic en un campo y arrástralo, o usa las flechas del teclado (Mayús + flecha = 10 px). Los valores se guardan en píxeles de la plantilla de referencia.</p>
           </div>
           <div class="preview-actions">
             <button id="prevRecordBtn" class="secondary" type="button">Anterior</button>
@@ -90,20 +105,55 @@
         </div>
 
         <div class="editor-grid">
-          <div class="preview-wrap">
-            <canvas id="previewCanvas" width="1200" height="850" aria-label="Vista previa del certificado"></canvas>
+          <div class="preview-column">
+            <div class="preview-wrap">
+              <canvas id="previewCanvas" width="1200" height="850" tabindex="0" aria-label="Vista previa del certificado. Selecciona un campo y muévelo con el mouse o las flechas."></canvas>
+            </div>
+            <div id="layoutWarnings" class="layout-warnings ok" aria-live="polite"></div>
           </div>
           <aside class="field-settings" aria-labelledby="campos-title">
-            <h3 id="campos-title">Campos editables</h3>
-            <div id="fieldTabs" class="field-tabs"></div>
+            <div class="global-settings">
+              <h3>Ajustes generales</h3>
+              <div class="inline">
+                <label><span>Posicionamiento por defecto</span>
+                  <select id="layoutModeSelect">
+                    <option value="absolute">Absoluto</option>
+                    <option value="flow">Flujo automático</option>
+                  </select>
+                </label>
+                <button id="applyLayoutModeBtn" class="secondary small" type="button">Aplicar a todos</button>
+              </div>
+              <div class="inline">
+                <label><span>Página del PDF</span>
+                  <select id="pageSizeSelect">
+                    <option value="template">Igual a la plantilla</option>
+                    <option value="a4">A4 (ajustado)</option>
+                  </select>
+                </label>
+                <label><span>Motor de texto</span>
+                  <select id="typographySelect">
+                    <option value="standard">Preciso (recomendado)</option>
+                    <option value="legacy">Compatible v3</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+            <div class="field-list-header">
+              <h3 id="campos-title">Campos</h3>
+              <button id="addFieldBtn" class="small" type="button">+ Agregar campo</button>
+            </div>
+            <p class="hint small-hint">La casilla muestra u oculta el campo. ↑ ↓ cambian el orden de dibujo (y de flujo).</p>
+            <ol id="fieldList" class="field-list"></ol>
             <div id="fieldEditor" class="field-editor"></div>
           </aside>
         </div>
       </section>
 
       <section class="panel actions-panel" aria-labelledby="acciones-title">
-        <h2 id="acciones-title">4. Generación</h2>
+        <h2 id="acciones-title">4. Validación y generación</h2>
+        <div id="provisionalBanner" class="provisional-banner" role="alert" hidden></div>
         <div class="button-row">
+          <button id="validateAllBtn" class="secondary" type="button">Validar todos los registros</button>
           <button id="previewBtn" type="button">Generar vista previa</button>
           <button id="largePreviewBtnActions" class="secondary" type="button">Ver vista previa en grande</button>
           <button id="saveConfigBtn" class="secondary" type="button">Guardar configuración opcional</button>
@@ -113,9 +163,10 @@
           <button id="newBatchBtn" class="secondary" type="button">Nuevo lote</button>
           <button id="resetAllBtn" class="secondary danger" type="button">Reiniciar todo</button>
         </div>
+        <div id="validationResults" class="validation-results" aria-live="polite" hidden></div>
         <progress id="progressBar" max="100" value="0"></progress>
-        <p class="hint">Usa JSON solo si quieres recuperar una configuración anterior de posiciones y estilos. Puedes generar certificados sin cargar JSON.</p>
-        <p class="hint">Para poner una parte del texto en negrita, escribe el texto entre doble asterisco en el Excel. Ejemplo: <strong>**texto importante**</strong>.</p>
+        <p class="hint">La validación revisa cada registro: textos que exceden su espacio, campos superpuestos y valores provisionales. Nunca se corta texto de forma silenciosa.</p>
+        <p class="hint">Para poner una parte del texto en negrita, escribe el texto entre doble asterisco en el Excel. Ejemplo: <strong>**texto importante**</strong>. También puedes definir negritas automáticas por campo.</p>
         <p id="generationStatus" class="generation-status" aria-live="polite">Listo para empezar sin JSON.</p>
       </section>
     </main>
@@ -130,7 +181,7 @@
           <div>
             <p class="eyebrow">Vista previa local</p>
             <h2 id="largePreviewTitle">Certificado completo</h2>
-            <p class="hint">Esta vista se genera en tu navegador y usa la misma plantilla, campos, estilos y fuentes que el PDF.</p>
+            <p class="hint">Esta vista usa exactamente el mismo render que el PDF: plantilla, campos, estilos y fuentes.</p>
           </div>
           <button id="closePreviewBtn" class="modal-close" type="button" aria-label="Cerrar vista previa">×</button>
         </div>
@@ -165,12 +216,5 @@
         </div>
       </div>
     </div>
-
-    <template id="mappingTemplate">
-      <label>
-        <span></span>
-        <select></select>
-      </label>
-    </template>
   </body>
 </html>

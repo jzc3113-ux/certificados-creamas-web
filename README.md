@@ -1,126 +1,115 @@
 # Generador web de certificados Crea+
 
-Herramienta web estática para generar certificados y constancias desde un Excel simple y una plantilla PNG limpia. Está pensada para publicarse en GitHub Pages y funcionar sin backend, sin Python y sin PowerShell.
+Herramienta web estática para generar certificados y constancias desde un Excel y una plantilla PNG limpia. Funciona en GitHub Pages, sin backend, sin Python y sin PowerShell. Todo el procesamiento ocurre en el navegador.
 
-## Flujo del MVP
+## Novedades de la versión 4
 
-La herramienta trabaja con un flujo directo para usuarios no técnicos:
+- **Campos dinámicos**: agrega, elimina (campos personalizados), renombra, duplica, oculta y reordena campos. Cada campo puede vincularse con cualquier columna del Excel o con una *plantilla de texto* que combine columnas (`{horas_realizadas} horas`).
+- **Posicionamiento absoluto o flujo automático** por campo. En modo absoluto ningún campo desplaza a otro; en modo flujo (comportamiento de la versión 3) un campo que crece empuja hacia abajo al siguiente campo en flujo.
+- **Arrastre independiente** de cada campo sobre la vista previa, coordenadas X/Y editables y ajuste fino con las flechas del teclado (Mayús + flecha = 10 px).
+- **Estilos por campo**: fuente, tamaño, color, negrita total, mayúsculas, alineación izquierda/centrada/derecha/**justificada**, alineación vertical dentro de un alto máximo, ancho y alto máximos, interletrado, interlineado y espacio entre párrafos.
+- **Párrafos**: los saltos de línea dobles del Excel se conservan como párrafos (antes se perdían).
+- **Negritas parciales** con `**texto**` y **negritas automáticas**: frases fijas (por ejemplo `Crea+`) o el valor de columnas (por ejemplo `nombre_completo`, `dni`, `rol`) cuando aparecen dentro del texto.
+- **Sin truncamiento silencioso**: el texto siempre se muestra completo. Si excede el máximo de líneas, el alto o el ancho disponible, sale de la plantilla o se superpone con otro campo, la app lo advierte en la vista previa y en la validación del lote.
+- **Validación del lote**: revisa todos los registros (desbordes, superposiciones, columnas inexistentes, valores provisionales) y muestra el peor caso de uso de espacio por campo.
+- **Valores provisionales**: si una columna marcada (por defecto `jornadas_realizadas`) contiene el marcador `X` (por ejemplo `X jornadas (X)`), la app muestra un aviso destacado, pide confirmación antes de generar y nombra el ZIP como `…-PROVISIONAL.zip`.
+- **Identificación separada de la visualización**: el nombre completo y el código del certificado nombran los PDF aunque estén ocultos en el certificado. Jornadas y horas nunca se usan para nombrar archivos.
+- **Coordenadas independientes de la resolución**: la configuración guarda las dimensiones de la plantilla de referencia. Si usas la misma plantilla en otra resolución (misma proporción), posiciones y tamaños se escalan automáticamente.
+- **PDF A4** opcional (además del tamaño igual a la plantilla).
+- **Atkinson Hyperlegible** se carga automáticamente desde Google Fonts cuando hay conexión. Sin conexión, sube los archivos `.ttf` (Regular y Bold): la app los agrupa en una sola familia y los asigna a los campos que usaban Atkinson.
+- **Configuraciones predefinidas**: la configuración de Creando Futuros 2026 se carga con un clic desde el paso 1.
 
-1. Un Excel representa un solo tipo de certificado o constancia.
-2. Una plantilla PNG representa el diseño limpio de ese certificado.
-3. Los textos variables vienen directamente desde columnas del Excel.
-4. El JSON es opcional y solo sirve para guardar o reutilizar posiciones y estilos.
+## Flujo de uso
 
-Columnas recomendadas del Excel:
+1. Abre la versión publicada en GitHub Pages (o `index.html`).
+2. Sube el Excel (`.xlsx`, `.xls` o `.csv`) con encabezados en la primera fila. Si tiene varias hojas, elige la correcta.
+3. Sube la plantilla PNG (horizontal o vertical).
+4. Opcional: sube fuentes `.ttf`/`.otf`, carga un JSON o elige una configuración predefinida.
+5. En **Columnas e identificación**, revisa qué columnas nombran los PDF y qué columna usa cada campo.
+6. En **Vista previa y ajustes**, selecciona y arrastra campos o edita sus propiedades. Revisa el recuadro de advertencias debajo de la vista previa.
+7. Pulsa **Validar todos los registros** y corrige lo que aparezca.
+8. **Generar certificados** y **Descargar ZIP**.
 
-- `nombre_completo`
-- `texto_certificado`
-- `texto_gracias`
-- `fecha`
-- `codigo_certificado`
-- `correo`
+La vista previa, la vista grande y el PDF usan exactamente el mismo render (el PDF incrusta la imagen del canvas), por lo que son idénticos.
 
-Si el Excel tiene una sola hoja, la app la usa automáticamente. Si tiene varias hojas, muestra un selector simple de hoja, sin cruces ni lógica avanzada entre hojas.
+## Columnas
 
-## Privacidad y alcance
+La app reconoce automáticamente columnas como `nombre_completo`, `texto_certificado`, `texto_gracias`, `fecha`, `codigo_certificado`, `correo`, `jornadas_realizadas`, `horas_texto` y `horas_realizadas`, pero cualquier campo puede usar cualquier columna.
 
-- El Excel, la plantilla PNG, las fuentes opcionales, los JSON de configuración y los PDFs se procesan localmente en el navegador.
-- La aplicación no sube archivos a servidores y no guarda datos reales en el repositorio.
-- El repositorio no debe incluir bases reales, certificados generados, fuentes oficiales ni plantillas con firmas reales.
-- Si se agregan ejemplos en el futuro, deben ser ficticios y sin información sensible.
+## Configuración de Creando Futuros 2026
 
-## Archivos principales
+Archivo: [`configs/creando_futuros_2026.json`](configs/creando_futuros_2026.json). También se carga desde **Configuración predefinida → Creando Futuros 2026**.
 
-- `index.html`: estructura de la interfaz, flujo principal y carga de librerías por CDN.
-- `styles.css`: diseño visual responsive con botones grandes y pasos claros.
-- `app.js`: lectura del Excel, selección de hoja, mapeo de columnas, carga de varias fuentes, previsualización, edición visual, guardado de configuración, generación de PDFs y descarga ZIP.
+- Plantilla de referencia: 1414 × 2000 px (A4 vertical). PDF en A4.
+- Fecha de emisión arriba a la derecha (negrita).
+- El título viene en el PNG y no se duplica.
+- Texto principal debajo del título, justificado, con sus tres párrafos y negritas automáticas en “CREA MAS PERU (en adelante, Crea+)”, “Crea+”, el código MIMP, “Creando Futuros”, nombre, DNI y rol. Tamaño 27,5 px (≈ 11,6 pt): con el texto del Excel, 12 pt necesitaría 14 líneas y se montaría sobre la tabla. Como seguridad, si algún texto no cabe, reduce el tamaño hasta 25 px y, si aun así no cabe, lo advierte.
+- Jornadas (`jornadas_realizadas`) y horas (`horas_texto`) centradas horizontal y verticalmente en las celdas izquierda y derecha de la tabla.
+- Texto de cierre (`texto_gracias`) debajo de la tabla, alineado a la izquierda.
+- Nombre completo y código: ocultos como campos, pero usados para nombrar los PDF (`001-Nombre-Apellido-CF2026-001.pdf`).
+- Firmas, logos y pie de página: se conservan tal como vienen en el PNG.
 
-## Librerías usadas por CDN
+> **Importante:** en el Excel de prueba las jornadas son provisionales (`X jornadas (X)`). Complétalas con las cantidades reales antes de emitir certificados definitivos.
 
-- [SheetJS / xlsx](https://sheetjs.com/) para leer Excel.
-- [jsPDF](https://github.com/parallax/jsPDF) para generar cada certificado PDF.
-- [JSZip](https://stuk.github.io/jszip/) para empaquetar varios PDFs.
-- [FileSaver.js](https://github.com/eligrey/FileSaver.js/) para descargas locales.
-
-## Uso
-
-1. Abre `index.html` en el navegador o visita la versión publicada en GitHub Pages.
-2. Sube un Excel (`.xlsx`, `.xls` o `.csv`) con encabezados en la primera fila.
-3. Si el Excel tiene varias hojas, elige la hoja correcta en el selector.
-4. Sube una plantilla PNG limpia.
-5. Opcionalmente, sube una o varias fuentes `.ttf` o `.otf`.
-6. Revisa o cambia el mapeo de columnas. Cualquier campo opcional puede quedar como “No usar”.
-7. Revisa la vista previa pequeña para ajustar posiciones.
-8. Usa **Ver vista previa en grande** para revisar el certificado completo antes de generar todos los PDFs.
-9. Arrastra los campos en el canvas o ajusta manualmente X, Y, tamaño, color, ancho máximo, interletrado, espacio inferior, visibilidad, mayúsculas, alineación y fuente por campo.
-10. Opcionalmente, guarda la configuración en el navegador o descárgala como JSON para reutilizarla.
-11. Genera los certificados.
-12. Descarga el ZIP con todos los PDFs.
-13. Si corriges una posición, color, tamaño, fuente o ancho después de generar, la app marca el ZIP anterior como desactualizado y puedes generar un nuevo ZIP sin refrescar la página.
-
-## Fuentes
-
-Si no subes fuentes, la app usa fuentes seguras del navegador y fuentes integradas de jsPDF como respaldo. Si subes varias fuentes, cada campo puede usar una fuente distinta desde el selector **Fuente** del panel de edición.
-
-Recomendación usual:
-
-- `nombre_completo`: una fuente condensada o de titular, por ejemplo nombres parecidos a Nort, Headline, Cond o NortHeadline.
-- `texto_certificado`, `texto_gracias`, `fecha` y `codigo_certificado`: una fuente legible para cuerpo, por ejemplo nombres parecidos a Atkinson o Hyperlegible.
-
-La app intenta asignar automáticamente esas fuentes por nombre cuando las detecta. Siempre puedes cambiar la fuente manualmente por campo.
-
-Campos con selector de fuente:
-
-- `nombre_completo`
-- `texto_certificado`
-- `texto_gracias`
-- `fecha`
-- `codigo_certificado`
-
-Si una fuente falla al previsualizarse o al generarse en PDF, la app muestra un aviso claro, usa una fuente de respaldo y continúa la generación.
-
-## Vista previa, regeneración y lotes
-
-- **Ver vista previa en grande** abre un modal con fondo oscuro, el certificado centrado, navegación entre registros y scroll cuando el diseño no entra completo en pantalla.
-- **Generar vista previa** actualiza la vista pequeña y la vista grande si está abierta.
-- El PDF se genera desde el mismo canvas renderizado que usa la vista previa, insertando la imagen completa del certificado en jsPDF. Por eso posiciones, tamaños, saltos de línea, interletrado, espacios inferiores, fuentes y negritas coinciden con lo que ves antes de descargar.
-- Después de generar un ZIP, puedes seguir moviendo campos o cambiando estilos. Si haces cambios, el ZIP queda marcado como desactualizado y debes generar certificados otra vez para obtener un ZIP actualizado.
-- **Nuevo lote** limpia certificados generados, ZIP anterior, mensajes e índice de vista previa, pero conserva plantilla PNG, fuentes y configuración de campos para cargar otro Excel similar.
-- **Reiniciar todo** limpia Excel, PNG, fuentes, JSON, configuración, vista previa y ZIP después de confirmar la acción.
-
-## Nombres largos y negritas
-
-El campo `nombre_completo` tiene autoajuste por defecto: reduce el tamaño hasta el mínimo configurado y, si aún no entra, parte el texto en máximo dos líneas. Si el nombre sigue siendo demasiado largo para el ancho disponible, la app muestra una advertencia para reducir tamaño o aumentar ancho máximo. Este comportamiento se aplica en la vista previa pequeña, la vista previa grande y el PDF.
-
-Para poner una parte del texto en negrita, escribe el texto entre doble asterisco en el Excel. Ejemplo: `Por su participación en **Potencia tu perfil profesional**`. Esto funciona en textos largos como `texto_certificado` y `texto_gracias`, respeta saltos de línea reales y también secuencias `\n` escritas dentro de la celda.
-
-Cada campo incluye controles finos de acabado tipográfico: `letterSpacing` para interletrado y `marginBottom` para empujar el siguiente bloque visual hacia abajo sin mover manualmente todos los campos. Por defecto, `nombre_completo` incluye un pequeño espacio inferior para separar mejor el nombre del contenido siguiente.
-
-## Configuración JSON
-
-El JSON es una opción avanzada. La configuración exportada solo contiene posiciones, estilos, interletrado, espacio inferior, fuente asignada por campo y mapeo de columnas. No incluye Excel, PNG, archivos de fuente ni PDFs generados.
-
-La exportación incluye la fuente por campo en `fields` y también en `campos`, por ejemplo:
+## Formato JSON (versión 4)
 
 ```json
 {
-  "campos": {
-    "nombre_completo": {
-      "font": "NortHeadlineCond"
-    },
-    "texto_certificado": {
-      "font": "AtkinsonHyperlegible"
+  "version": 4,
+  "template": { "referenceWidth": 1414, "referenceHeight": 2000, "orientation": "vertical" },
+  "pdf": { "pageSize": "a4" },
+  "layoutMode": "absolute",
+  "typography": "standard",
+  "identification": { "nameColumn": "nombre_completo", "codeColumn": "codigo_certificado", "emailColumn": "correo" },
+  "columnMap": { "fecha": "fecha", "horas_texto": "horas_texto" },
+  "validation": { "provisionalMarkers": [{ "column": "jornadas_realizadas", "pattern": "\\bX\\b" }] },
+  "renderOrder": ["fecha", "texto_certificado", "horas_texto"],
+  "fields": [
+    {
+      "id": "horas_texto", "label": "Horas realizadas", "column": "horas_texto", "template": "",
+      "visible": true, "positioning": "absolute", "x": 986, "y": 1155,
+      "maxWidth": 500, "maxHeight": 67, "verticalAlign": "middle",
+      "font": "Atkinson Hyperlegible", "size": 30.9, "color": "#000000", "bold": false,
+      "align": "center", "letterSpacing": 0, "lineHeight": 1.1875, "paragraphSpacing": 1,
+      "autoFit": true, "minSize": 22, "maxLines": 1, "overflowMode": "shrink-wrap",
+      "boldPhrases": [], "boldColumns": []
     }
-  }
+  ]
 }
 ```
 
-Al cargar un JSON, si la fuente guardada ya fue subida por el usuario, se aplica automáticamente. Si no está disponible, la app avisa y usa una fuente de respaldo hasta que subas esa fuente.
+- `fields` es una lista: su orden es el orden de dibujo (y de flujo). `renderOrder` lo repite de forma explícita.
+- `x`, `y`, `size`, `maxWidth`, `maxHeight`, `letterSpacing` y `marginBottom` están en píxeles de la plantilla de referencia. `lineHeight` y `paragraphSpacing` son multiplicadores.
+- `align`: `left`, `center`, `right` o `justify`. Con `center`, `x` es el centro; con `right`, el borde derecho; con `left` o `justify`, el borde izquierdo.
+- `overflowMode`: `wrap` (partir líneas), `shrink-wrap` (reducir y luego partir), `shrink` (una línea por párrafo) o `fit-height` (reducir hasta caber en `maxHeight`). Se aplica si `autoFit` es `true`.
+- `typography`: `standard` centra cada línea tipográficamente (recomendado); `legacy` reproduce el render de la versión 3.
+
+### Compatibilidad con la versión 3
+
+Los JSON de la versión 3 (con `fields`/`campos` como objeto y `columnMap`) se cargan sin cambios: se convierten a 5 campos en **flujo automático** con el motor de texto **compatible v3**, por lo que el resultado es el mismo que antes. La única diferencia intencional es que el texto ya no se corta: si antes un nombre se truncaba al máximo de líneas, ahora se muestra completo y aparece una advertencia. También se migra la configuración v3 guardada en el navegador.
+
+## Privacidad
+
+- Excel, plantilla PNG, fuentes, JSON y PDFs se procesan localmente; no se suben a ningún servidor.
+- La única conexión externa, además de las librerías por CDN, es la descarga de la fuente Atkinson Hyperlegible desde Google Fonts.
+- El repositorio no debe incluir bases reales, certificados generados ni plantillas con firmas institucionales. El `.gitignore` bloquea Excel, CSV, PNG, PDF y ZIP por precaución.
+
+## Archivos
+
+- `index.html`: interfaz y carga de librerías por CDN.
+- `styles.css`: estilos responsivos.
+- `app.js`: lectura del Excel, campos dinámicos, render, validaciones, configuración JSON y generación de PDF/ZIP.
+- `configs/creando_futuros_2026.json`: configuración reutilizable de Creando Futuros 2026.
+
+## Librerías por CDN
+
+- [SheetJS / xlsx](https://sheetjs.com/) para leer Excel.
+- [jsPDF](https://github.com/parallax/jsPDF) para generar cada PDF.
+- [JSZip](https://stuk.github.io/jszip/) para empaquetar los PDFs.
+- [FileSaver.js](https://github.com/eligrey/FileSaver.js/) para descargas locales.
 
 ## Publicación en GitHub Pages
 
-Este proyecto es completamente estático. Para publicarlo:
-
-1. Sube los archivos del repositorio a GitHub.
-2. En **Settings → Pages**, selecciona la rama y carpeta raíz del proyecto.
-3. Guarda la configuración y espera a que GitHub Pages publique el sitio.
+1. Sube los cambios a la rama publicada.
+2. En **Settings → Pages**, verifica la rama y la carpeta raíz.
+3. Espera a que GitHub Pages publique el sitio.
